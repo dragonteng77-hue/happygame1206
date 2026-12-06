@@ -2,128 +2,1476 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#2563eb">
-    <title>RWD PWA 範例</title>
-    <!-- PWA 應用程式清單 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Happy Birthday！生日蛋糕大作戰</title>
+
+    <!-- ===== PWA 漸進式網頁應用設定 ===== -->
+    <meta name="theme-color" content="#ff2a85">
+    <meta name="description" content="3D 生日派對小遊戲：砸蛋糕、放煙火、慶祝生日！">
     <link rel="manifest" href="manifest.json">
     <!-- iOS 裝置相容設定 -->
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="生日蛋糕大作戰">
     <link rel="apple-touch-icon" href="icons/icon-192x192.png">
-    
+    <link rel="icon" type="image/png" href="icons/icon-192x192.png">
+
+    <!-- 引入 Three.js 3D 引擎 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
-        /* 全域重置 */
+        /* 引入圓潤可愛的字體 */
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Noto+Sans+TC:wght@500;700;900&display=swap');
+
         * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
             margin: 0;
             padding: 0;
-            box-sizing: border-box;
         }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            line-height: 1.6;
-            color: #1f2937;
-            background-color: #f9fafb;
-            min-height: 100vh;
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka One', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+        }
+
+        /* 3D 畫布容器 */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: crosshair;
+        }
+
+        /* 頂部資訊欄 */
+        #top-ui {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            width: 95%;
+            max-width: 900px;
             display: flex;
             flex-direction: column;
+            align-items: center;
+            pointer-events: none;
         }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 1rem;
-            width: 100%;
-        }
-        /* 頁首 */
-        header {
-            background: #2563eb;
-            color: white;
-            padding: 1rem 0;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        /* 主要內容：響應式自動網格 */
-        main {
-            padding: 2rem 0;
-            flex: 1;
-        }
-        .card-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 1.5rem;
-            margin-top: 1.5rem;
-        }
-        .card {
-            background: white;
-            border-radius: 8px;
-            padding: 1.5rem;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            transition: transform 0.2s ease;
-        }
-        .card:hover {
-            transform: translateY(-2px);
-        }
-        /* 頁尾 */
-        footer {
-            background: #1f2937;
-            color: #9ca3af;
+
+        .game-title {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            color: #ff2a85;
+            text-shadow: 3px 3px 0px #ffffff, 0 5px 15px rgba(255, 42, 133, 0.4);
+            letter-spacing: 2px;
+            margin-bottom: 10px;
             text-align: center;
-            padding: 1.5rem 0;
+            animation: bounceTitle 2s infinite ease-in-out;
         }
-        /* 手機裝置最佳化 */
-        @media (max-width: 480px) {
-            h1 {
-                font-size: 1.5rem;
+
+        @keyframes bounceTitle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 20px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 10px 25px;
+            border-radius: 50px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15), inset 0 0 0 3px #ff85b3;
+        }
+
+        .stat-item {
+            font-size: clamp(1rem, 2.5vw, 1.4rem);
+            font-weight: 900;
+            color: #4a2c40;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-value {
+            color: #ff2a85;
+            font-size: clamp(1.2rem, 3vw, 1.6rem);
+        }
+
+        /* 底部控制按鈕列 */
+        #bottom-ui {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            width: 95%;
+            max-width: 850px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        /* 可愛立體遊戲按鈕樣式 */
+        .game-btn {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 700;
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
+            padding: 12px 20px;
+            border: none;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 20px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .game-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2), 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-start { background: linear-gradient(180deg, #4cd964, #28a745); box-shadow: 0 6px 0 #1e7e34; }
+        .btn-throw { background: linear-gradient(180deg, #ff5e9c, #ff2a85); box-shadow: 0 6px 0 #c2185b; }
+        .btn-party { background: linear-gradient(180deg, #ffcc00, #ff9500); box-shadow: 0 6px 0 #cc7a00; color: #3d2200; }
+        .btn-music { background: linear-gradient(180deg, #5ac8fa, #007aff); box-shadow: 0 6px 0 #0056b3; }
+        .btn-reset { background: linear-gradient(180deg, #af52de, #8e44ad); box-shadow: 0 6px 0 #6c3483; }
+
+        /* 準星提示 */
+        #crosshair {
+            position: absolute;
+            width: 36px;
+            height: 36px;
+            border: 3px dashed #ff2a85;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 5;
+            transform: translate(-50%, -50%);
+            transition: transform 0.05s ease-out;
+            display: none;
+        }
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 6px; height: 6px;
+            background: #ff2a85;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* 遊戲說明提示與結算彈窗 */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(45, 20, 44, 0.65);
+            backdrop-filter: blur(5px);
+            z-index: 20;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-card {
+            background: white;
+            border-radius: 30px;
+            padding: 35px 30px;
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3), inset 0 0 0 6px #ff85b3;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-card h2 {
+            font-size: 2rem;
+            color: #ff2a85;
+            margin-bottom: 15px;
+        }
+
+        .modal-card p {
+            font-size: 1.1rem;
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .wish-text {
+            font-size: 1.4rem !important;
+            font-weight: 900;
+            color: #ff9500 !important;
+            background: #fff8e6;
+            padding: 12px;
+            border-radius: 15px;
+            border: 2px dashed #ffcc00;
+        }
+
+        .final-score-box {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #28a745;
+            margin: 15px 0;
+        }
+
+        /* 浮動得分特效文字 */
+        .floating-score {
+            position: absolute;
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: #ff2a85;
+            text-shadow: 2px 2px 0 #fff;
+            pointer-events: none;
+            z-index: 15;
+            animation: floatUp 0.9s ease-out forwards;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+            100% { transform: translate(-50%, -60px) scale(1.3); opacity: 0; }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ===== RWD 響應式與行動裝置最佳化 ===== */
+        /* 底部按鈕列避開 iPhone 底部安全區 */
+        #bottom-ui {
+            bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
+        }
+
+        /* 頂部資訊欄避開瀏覽器/裝置頂部安全區 */
+        #top-ui {
+            top: calc(15px + env(safe-area-inset-top, 0px));
+        }
+
+        /* 防止行動裝置長按選單與縮放干擾遊戲操作 */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            overscroll-behavior: none;
+        }
+
+        /* 手機直式小螢幕：壓縮按鈕與間距，避免擋住遊戲畫面 */
+        @media (max-width: 600px) {
+            .stats-bar {
+                gap: 14px;
+                padding: 8px 18px;
             }
-            .card-grid {
-                gap: 1rem;
+            #bottom-ui {
+                gap: 8px;
+            }
+            .game-btn {
+                padding: 10px 16px;
+            }
+            .modal-card {
+                padding: 28px 20px;
+            }
+        }
+
+        /* 極窄螢幕：按鈕自動兩排排列 */
+        @media (max-width: 380px) {
+            .game-btn {
+                flex: 1 1 40%;
+                justify-content: center;
             }
         }
     </style>
 </head>
 <body>
-    <header>
-        <div class="container">
-            <h1>PWA 響應式框架</h1>
-        </div>
-    </header>
 
-    <main class="container">
-        <h2>歡迎使用 RWD + PWA 基礎模板</h2>
-        <p>此頁面已完成響應式設定，可自動適配各種裝置畫面，並支援離線存取、安裝到主畫面等 PWA 功能。</p>
-        
-        <div class="card-grid">
-            <div class="card">
-                <h3>📱 離線存取</h3>
-                <p>透過 Service Worker 快取靜態資源，無網路環境也能正常開啟頁面。</p>
-            </div>
-            <div class="card">
-                <h3>🏠 安裝至主畫面</h3>
-                <p>可像原生 App 一樣安裝到裝置桌面，以全螢幕模式獨立執行。</p>
-            </div>
-            <div class="card">
-                <h3>📐 響應式排版</h3>
-                <p>自動適應手機、平板、電腦等不同尺寸，提供一致的使用體驗。</p>
-            </div>
-        </div>
-    </main>
+    <!-- 3D 遊戲畫面容器 -->
+    <div id="canvas-container"></div>
 
-    <footer>
-        <div class="container">
-            <p>&copy; 2024 PWA RWD 範例專案</p>
+    <!-- 滑鼠準星 -->
+    <div id="crosshair"></div>
+
+    <!-- 頂部狀態欄 -->
+    <div id="top-ui">
+        <div class="game-title">🎂 HAPPY BIRTHDAY！生日蛋糕大作戰 🎉</div>
+        <div class="stats-bar">
+            <div class="stat-item">🏆 目前得分：<span id="score-display" class="stat-value">0</span></div>
+            <div class="stat-item">⏳ 剩餘時間：<span id="time-display" class="stat-value">60</span> 秒</div>
         </div>
-    </footer>
+    </div>
+
+    <!-- 底部操作按鈕 -->
+    <div id="bottom-ui">
+        <button id="btn-start" class="game-btn btn-start">▶️ 開始遊戲</button>
+        <button id="btn-throw" class="game-btn btn-throw">🍰 砸蛋糕 (左鍵)</button>
+        <button id="btn-party" class="game-btn btn-party">🎉 放炮慶祝 (空白鍵)</button>
+        <button id="btn-music" class="game-btn btn-music">🎵 音樂：開啟</button>
+        <button id="btn-reset" class="game-btn btn-reset">🔄 重新開始</button>
+    </div>
+
+    <!-- 歡迎 / 遊戲說明視窗 -->
+    <div id="start-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2>🎂 生日蛋糕大作戰 🎂</h2>
+            <p>
+                歡迎來到最歡樂的 3D 生日派對！<br>
+                🎯 <strong>移動滑鼠瞄準，點擊左鍵</strong>丟出奶油蛋糕砸向禮物、氣球與大蛋糕 (+10分)！<br>
+                🎊 <strong>按下空白鍵或放炮按鈕</strong>發射彩色禮炮與 3D 煙火 (+5分)！
+            </p>
+            <button id="modal-start-btn" class="game-btn btn-start" style="margin: 0 auto; font-size: 1.3rem; padding: 15px 35px;">
+                🎉 立即開始派對！
+            </button>
+        </div>
+    </div>
+
+    <!-- 遊戲結束結算視窗 -->
+    <div id="gameover-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2>🎊 時間到！派對大成功 🎊</h2>
+            <p>你的最終派對歡樂得分：</p>
+            <div id="final-score" class="final-score-box">0 分</div>
+            <p class="wish-text">🎂 生日快樂！祝你心想事成！ ✨</p>
+            <button id="modal-restart-btn" class="game-btn btn-reset" style="margin: 0 auto; font-size: 1.2rem; padding: 14px 30px;">
+                🔄 再玩一次
+            </button>
+        </div>
+    </div>
 
     <script>
-        // 註冊 Service Worker
+        /**
+         * ==========================================
+         * 全域變數與遊戲狀態管理
+         * ==========================================
+         */
+        let scene, camera, renderer;
+        let centralCake, bannerMesh;
+        let balloons = [];          // 漂浮氣球陣列
+        let giftBoxes = [];         // 禮物盒陣列
+        let thrownCakes = [];       // 飛行中的奶油蛋糕陣列
+        let particles = [];         // 奶油飛濺、煙火、彩帶粒子陣列
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2(0, 0);
+
+        // 遊戲狀態變數
+        let isGameRunning = false;
+        let score = 0;
+        let timeLeft = 60;
+        let timerInterval = null;
+        let fireworkInterval = null;
+        let clock = new THREE.Clock();
+        let shakeIntensity = 0;     // 畫面震動強度
+
+        // 音效與音樂系統變數 (Web Audio API)
+        let audioCtx = null;
+        let isMusicEnabled = true;
+        let isMusicPlaying = false;
+        let musicTimeout = null;
+        let currentNoteIndex = 0;
+
+        // 生日快樂歌旋律頻率表 (C大調 / F大調歡樂版)
+        const HAPPY_BIRTHDAY_MELODY = [
+            // Happy birth-day to you
+            { note: 261.63, dur: 0.35 }, { note: 261.63, dur: 0.25 }, { note: 293.66, dur: 0.6 },
+            { note: 261.63, dur: 0.6 },  { note: 349.23, dur: 0.6 },  { note: 329.63, dur: 1.0 },
+            // Happy birth-day to you
+            { note: 261.63, dur: 0.35 }, { note: 261.63, dur: 0.25 }, { note: 293.66, dur: 0.6 },
+            { note: 261.63, dur: 0.6 },  { note: 392.00, dur: 0.6 },  { note: 349.23, dur: 1.0 },
+            // Happy birth-day dear friend
+            { note: 261.63, dur: 0.35 }, { note: 261.63, dur: 0.25 }, { note: 523.25, dur: 0.6 },
+            { note: 440.00, dur: 0.6 },  { note: 349.23, dur: 0.6 },  { note: 329.63, dur: 0.6 }, { note: 293.66, dur: 0.9 },
+            // Happy birth-day to you
+            { note: 466.16, dur: 0.35 }, { note: 466.16, dur: 0.25 }, { note: 440.00, dur: 0.6 },
+            { note: 349.23, dur: 0.6 },  { note: 392.00, dur: 0.6 },  { note: 349.23, dur: 1.2 }
+        ];
+
+        /**
+         * ==========================================
+         * 1. 初始化 Three.js 3D 場景與燈光
+         * ==========================================
+         */
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+
+            // 建立場景與柔和粉彩背景霧氣
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xffe6f2);
+            scene.fog = new THREE.FogExp2(0xffe6f2, 0.018);
+
+            // 建立透視攝影機
+            camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 6.5, 16);
+            camera.lookAt(0, 2.5, 0);
+
+            // 建立 WebGL 渲染器並開啟陰影
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            setupLights();
+            buildPartyEnvironment();
+            createCentralCake();
+            createHappyBirthdayBanner();
+            createBalloonsAndGifts();
+
+            // 視窗大小改變自適應
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        /**
+         * 設定派對場景燈光與陰影
+         */
+        function setupLights() {
+            // 環境光 (柔和亮麗)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            // 主聚光燈 / 方向光 (產生立體陰影)
+            const dirLight = new THREE.DirectionalLight(0xfff5e6, 0.9);
+            dirLight.position.set(10, 20, 12);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 50;
+            const d = 18;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // 彩色派對點光源 (粉紅與天藍)
+            const pinkLight = new THREE.PointLight(0xff4da6, 0.8, 25);
+            pinkLight.position.set(-8, 8, 5);
+            scene.add(pinkLight);
+
+            const blueLight = new THREE.PointLight(0x4dd2ff, 0.8, 25);
+            blueLight.position.set(8, 8, 5);
+            scene.add(blueLight);
+        }
+
+        /**
+         * 建立派對地板與背景彩帶裝飾
+         */
+        function buildPartyEnvironment() {
+            // 圓形派對舞台地板
+            const floorGeo = new THREE.CylinderGeometry(18, 18, 0.5, 64);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.3,
+                metalness: 0.1
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.position.y = -0.25;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // 地板外圈彩色光環
+            const ringGeo = new THREE.RingGeometry(15, 17.8, 64);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xff85b3, side: THREE.DoubleSide });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.02;
+            scene.add(ring);
+
+            // 背景懸掛三角彩旗 (Bunting Flags)
+            const flagColors = [0xff2a85, 0xffcc00, 0x00d2ff, 0x4cd964, 0xaf52de];
+            for (let i = -14; i <= 14; i += 1.4) {
+                const flagGeo = new THREE.ConeGeometry(0.5, 1.1, 3);
+                const flagMat = new THREE.MeshStandardMaterial({
+                    color: flagColors[Math.abs(Math.round(i)) % flagColors.length],
+                    roughness: 0.4
+                });
+                const flag = new THREE.Mesh(flagGeo, flagMat);
+                // 弧形下垂排列
+                const archY = 10.5 - Math.cos(i * 0.11) * 1.8;
+                flag.position.set(i, archY, -9.5);
+                flag.rotation.x = Math.PI; // 尖端朝下
+                scene.add(flag);
+            }
+        }
+
+        /**
+         * 建立場景中央的雙層大型卡通生日蛋糕 (含草莓、奶油球與發光蠟燭)
+         */
+        function createCentralCake() {
+            centralCake = new THREE.Group();
+
+            // 蛋糕底盤
+            const plateGeo = new THREE.CylinderGeometry(3.8, 3.5, 0.25, 32);
+            const plateMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, metalness: 0.2, roughness: 0.2 });
+            const plate = new THREE.Mesh(plateGeo, plateMat);
+            plate.position.y = 0.125;
+            plate.receiveShadow = true;
+            centralCake.add(plate);
+
+            // 第一層大蛋糕 (草莓粉)
+            const tier1Geo = new THREE.CylinderGeometry(3.0, 3.0, 1.8, 32);
+            const tier1Mat = new THREE.MeshStandardMaterial({ color: 0xff7eb3, roughness: 0.4 });
+            const tier1 = new THREE.Mesh(tier1Geo, tier1Mat);
+            tier1.position.y = 1.15;
+            tier1.castShadow = true;
+            tier1.receiveShadow = true;
+            centralCake.add(tier1);
+
+            // 第一層白色奶油頂蓋
+            const cream1Geo = new THREE.CylinderGeometry(3.05, 3.05, 0.35, 32);
+            const creamMat = new THREE.MeshStandardMaterial({ color: 0xfffdf9, roughness: 0.2 });
+            const cream1 = new THREE.Mesh(cream1Geo, creamMat);
+            cream1.position.y = 2.05;
+            cream1.castShadow = true;
+            centralCake.add(cream1);
+
+            // 第二層蛋糕 (香草奶油黃)
+            const tier2Geo = new THREE.CylinderGeometry(2.0, 2.0, 1.5, 32);
+            const tier2Mat = new THREE.MeshStandardMaterial({ color: 0xffe066, roughness: 0.4 });
+            const tier2 = new THREE.Mesh(tier2Geo, tier2Mat);
+            tier2.position.y = 2.95;
+            tier2.castShadow = true;
+            tier2.receiveShadow = true;
+            centralCake.add(tier2);
+
+            // 第二層白色奶油頂蓋
+            const cream2Geo = new THREE.CylinderGeometry(2.05, 2.05, 0.3, 32);
+            const cream2 = new THREE.Mesh(cream2Geo, creamMat);
+            cream2.position.y = 3.7;
+            cream2.castShadow = true;
+            centralCake.add(cream2);
+
+            // 裝飾草莓與奶油球 (第一層周圍)
+            const strawberryGeo = new THREE.ConeGeometry(0.25, 0.5, 16);
+            const strawberryMat = new THREE.MeshStandardMaterial({ color: 0xff1e56, roughness: 0.3 });
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const berry = new THREE.Mesh(strawberryGeo, strawberryMat);
+                berry.position.set(Math.cos(angle) * 2.6, 2.4, Math.sin(angle) * 2.6);
+                berry.castShadow = true;
+                centralCake.add(berry);
+            }
+
+            // 頂部 5 根彩色生日蠟燭與火焰
+            const candleColors = [0x00d2ff, 0xff2a85, 0x4cd964, 0xaf52de, 0xff9500];
+            for (let i = 0; i < 5; i++) {
+                const angle = (i / 5) * Math.PI * 2;
+                const radius = i === 0 ? 0 : 1.1; // 1根在正中央，4根圍繞
+                const cx = Math.cos(angle) * radius;
+                const cz = Math.sin(angle) * radius;
+
+                // 蠟燭本體
+                const candleGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.0, 16);
+                const candleMat = new THREE.MeshStandardMaterial({ color: candleColors[i] });
+                const candle = new THREE.Mesh(candleGeo, candleMat);
+                candle.position.set(cx, 4.3, cz);
+                candle.castShadow = true;
+                centralCake.add(candle);
+
+                // 發光火焰
+                const flameGeo = new THREE.SphereGeometry(0.16, 16, 16);
+                flameGeo.scale(0.8, 1.5, 0.8);
+                const flameMat = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
+                const flame = new THREE.Mesh(flameGeo, flameMat);
+                flame.position.set(cx, 4.95, cz);
+                flame.userData.isFlame = true;
+                flame.userData.phase = i * 1.2;
+                centralCake.add(flame);
+            }
+
+            centralCake.userData = { isTarget: true, baseScale: 1, wobbleTime: 0 };
+            scene.add(centralCake);
+        }
+
+        /**
+         * 使用動態 Canvas 貼圖建立 3D「HAPPY BIRTHDAY」立體看板
+         */
+        function createHappyBirthdayBanner() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            // 繪製圓角彩繪背景板
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(10, 10, 1004, 236, 45);
+            ctx.fill();
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = '#ff2a85';
+            ctx.stroke();
+
+            // 繪製七彩立體字樣
+            ctx.font = '900 88px "Fredoka One", "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // 文字陰影
+            ctx.fillStyle = '#ffcc00';
+            ctx.fillText('★ HAPPY BIRTHDAY ★', 516, 134);
+
+            // 主文字
+            const gradient = ctx.createLinearGradient(100, 0, 900, 0);
+            gradient.addColorStop(0, '#ff2a85');
+            gradient.addColorStop(0.5, '#af52de');
+            gradient.addColorStop(1, '#007aff');
+            ctx.fillStyle = gradient;
+            ctx.fillText('★ HAPPY BIRTHDAY ★', 512, 128);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const bannerGeo = new THREE.BoxGeometry(13, 3.2, 0.4);
+            const bannerMats = [
+                new THREE.MeshStandardMaterial({ color: 0xff85b3 }),
+                new THREE.MeshStandardMaterial({ color: 0xff85b3 }),
+                new THREE.MeshStandardMaterial({ color: 0xff85b3 }),
+                new THREE.MeshStandardMaterial({ color: 0xff85b3 }),
+                new THREE.MeshStandardMaterial({ map: texture }), // 正面貼圖
+                new THREE.MeshStandardMaterial({ color: 0xff85b3 })
+            ];
+
+            bannerMesh = new THREE.Mesh(bannerGeo, bannerMats);
+            bannerMesh.position.set(0, 7.2, -8);
+            bannerMesh.castShadow = true;
+            bannerMesh.userData = { isTarget: true, wobbleTime: 0 };
+            scene.add(bannerMesh);
+        }
+
+        /**
+         * 建立派對周圍的漂浮氣球與禮物盒 (皆可作為砸蛋糕目標)
+         */
+        function createBalloonsAndGifts() {
+            const colors = [0xff2a85, 0x00d2ff, 0xffcc00, 0x4cd964, 0xaf52de, 0xff5e3a];
+
+            // 1. 建立 10 顆漂浮氣球
+            for (let i = 0; i < 10; i++) {
+                const balloonGroup = new THREE.Group();
+                const color = colors[i % colors.length];
+
+                // 氣球球體
+                const sphereGeo = new THREE.SphereGeometry(0.85, 24, 24);
+                sphereGeo.scale(1, 1.2, 1);
+                const sphereMat = new THREE.MeshStandardMaterial({
+                    color: color,
+                    roughness: 0.2,
+                    metalness: 0.1
+                });
+                const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+                sphere.castShadow = true;
+                balloonGroup.add(sphere);
+
+                // 氣球結頭
+                const knotGeo = new THREE.ConeGeometry(0.15, 0.2, 12);
+                const knot = new THREE.Mesh(knotGeo, sphereMat);
+                knot.position.y = -1.05;
+                balloonGroup.add(knot);
+
+                // 氣球細繩
+                const stringGeo = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8);
+                const stringMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const string = new THREE.Mesh(stringGeo, stringMat);
+                string.position.y = -2.3;
+                balloonGroup.add(string);
+
+                // 分佈在蛋糕兩側與後方空中
+                const angle = (i / 10) * Math.PI * 1.4 - Math.PI * 0.2;
+                const radius = 6.5 + (i % 3) * 2.2;
+                const baseX = Math.cos(angle) * radius;
+                const baseZ = -Math.sin(angle) * radius + 1.5;
+                const baseY = 4.2 + (i % 3) * 1.3;
+
+                balloonGroup.position.set(baseX, baseY, baseZ);
+                balloonGroup.userData = {
+                    isTarget: true,
+                    baseY: baseY,
+                    speed: 1.5 + Math.random(),
+                    offset: Math.random() * Math.PI * 2,
+                    wobbleTime: 0
+                };
+
+                scene.add(balloonGroup);
+                balloons.push(balloonGroup);
+            }
+
+            // 2. 建立 8 個地面彩色禮物盒
+            for (let i = 0; i < 8; i++) {
+                const giftGroup = new THREE.Group();
+                const boxColor = colors[(i + 2) % colors.length];
+                const ribbonColor = colors[(i + 4) % colors.length];
+                const size = 1.2 + (i % 3) * 0.35;
+
+                // 禮物盒主體
+                const boxGeo = new THREE.BoxGeometry(size, size, size);
+                const boxMat = new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.4 });
+                const box = new THREE.Mesh(boxGeo, boxMat);
+                box.castShadow = true;
+                box.receiveShadow = true;
+                giftGroup.add(box);
+
+                // 十字緞帶
+                const ribbonMat = new THREE.MeshStandardMaterial({ color: ribbonColor, roughness: 0.3 });
+                const rib1 = new THREE.Mesh(new THREE.BoxGeometry(size + 0.06, size + 0.06, size * 0.2), ribbonMat);
+                const rib2 = new THREE.Mesh(new THREE.BoxGeometry(size * 0.2, size + 0.06, size + 0.06), ribbonMat);
+                giftGroup.add(rib1, rib2);
+
+                // 頂部蝴蝶結裝飾
+                const bowGeo = new THREE.TorusGeometry(size * 0.22, 0.08, 8, 16);
+                const bow1 = new THREE.Mesh(bowGeo, ribbonMat);
+                bow1.position.set(-size * 0.15, size * 0.55, 0);
+                bow1.rotation.y = Math.PI / 4;
+                const bow2 = new THREE.Mesh(bowGeo, ribbonMat);
+                bow2.position.set(size * 0.15, size * 0.55, 0);
+                bow2.rotation.y = -Math.PI / 4;
+                giftGroup.add(bow1, bow2);
+
+                // 圍繞中央大蛋糕擺放
+                const angle = (i / 8) * Math.PI * 1.3 - Math.PI * 0.15;
+                const radius = 5.2 + (i % 2) * 1.8;
+                giftGroup.position.set(Math.cos(angle) * radius, size / 2, Math.sin(angle) * radius + 1.2);
+                giftGroup.rotation.y = Math.random() * Math.PI;
+                giftGroup.userData = {
+                    isTarget: true,
+                    baseY: size / 2,
+                    wobbleTime: 0
+                };
+
+                scene.add(giftGroup);
+                giftBoxes.push(giftGroup);
+            }
+        }
+
+        /**
+         * ==========================================
+         * 2. 遊戲核心玩法：A. 砸蛋糕 & B. 放炮慶祝
+         * ==========================================
+         */
+
+        /**
+         * 玩法 A：朝滑鼠瞄準方向丟出奶油蛋糕
+         */
+        function throwCreamCake() {
+            if (!isGameRunning) return;
+
+            initAudio();
+            playThrowSound();
+
+            // 建立一個迷你奶油蛋糕投擲物
+            const cakeProjectile = new THREE.Group();
+
+            // 蛋糕底座
+            const baseGeo = new THREE.CylinderGeometry(0.55, 0.45, 0.45, 20);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0xffb3d9 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            cakeProjectile.add(base);
+
+            // 蓬鬆白奶油頂部
+            const creamGeo = new THREE.SphereGeometry(0.52, 20, 16);
+            creamGeo.scale(1, 0.65, 1);
+            const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const cream = new THREE.Mesh(creamGeo, creamMat);
+            cream.position.y = 0.25;
+            cakeProjectile.add(cream);
+
+            // 頂部紅櫻桃
+            const cherryGeo = new THREE.SphereGeometry(0.14, 12, 12);
+            const cherryMat = new THREE.MeshStandardMaterial({ color: 0xff0044 });
+            const cherry = new THREE.Mesh(cherryGeo, cherryMat);
+            cherry.position.y = 0.58;
+            cakeProjectile.add(cherry);
+
+            // 從攝影機前方略下方發射
+            const startPos = camera.position.clone();
+            startPos.y -= 1.2;
+            cakeProjectile.position.copy(startPos);
+
+            // 計算 Raycaster 瞄準目標點
+            raycaster.setFromCamera(mouse, camera);
+            const targetPoint = new THREE.Vector3();
+            raycaster.ray.at(16, targetPoint); // 預設飛行 16 單位遠
+
+            // 檢查是否有直接瞄準到場景物件，若有則精準鎖定
+            const targetObjects = [centralCake, bannerMesh, ...balloons, ...giftBoxes];
+            const intersects = raycaster.intersectObjects(targetObjects, true);
+            if (intersects.length > 0) {
+                targetPoint.copy(intersects[0].point);
+            }
+
+            // 計算拋物線初速度
+            const direction = targetPoint.clone().sub(startPos).normalize();
+            const speed = 28;
+            const velocity = direction.multiplyScalar(speed);
+            velocity.y += 2.2; // 微微向上拋物線弧度
+
+            cakeProjectile.userData = {
+                velocity: velocity,
+                rotSpeed: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8),
+                life: 0
+            };
+
+            scene.add(cakeProjectile);
+            thrownCakes.push(cakeProjectile);
+        }
+
+        /**
+         * 產生奶油飛濺 3D 粒子特效
+         */
+        function spawnCreamSplash(position) {
+            const creamColors = [0xffffff, 0xfff5e6, 0xffb3d9, 0xff2a85];
+            for (let i = 0; i < 28; i++) {
+                const size = 0.12 + Math.random() * 0.22;
+                const geo = new THREE.SphereGeometry(size, 8, 8);
+                const mat = new THREE.MeshBasicMaterial({
+                    color: creamColors[Math.floor(Math.random() * creamColors.length)]
+                });
+                const particle = new THREE.Mesh(geo, mat);
+                particle.position.copy(position);
+
+                // 四散噴濺速度
+                const angle = Math.random() * Math.PI * 2;
+                const upSpeed = 2 + Math.random() * 6;
+                const outSpeed = 2 + Math.random() * 7;
+
+                particle.userData = {
+                    velocity: new THREE.Vector3(
+                        Math.cos(angle) * outSpeed,
+                        upSpeed,
+                        Math.sin(angle) * outSpeed
+                    ),
+                    gravity: 16,
+                    life: 0.7 + Math.random() * 0.4,
+                    maxLife: 1.1,
+                    isConfetti: false
+                };
+
+                scene.add(particle);
+                particles.push(particle);
+            }
+        }
+
+        /**
+         * 玩法 B：發射彩色禮炮、空中煙火、彩帶與亮片
+         * @param {boolean} addPoints 是否計分 (遊戲結束煙火秀不重複加分)
+         */
+        function triggerCelebrationCannon(addPoints = true) {
+            if (addPoints && !isGameRunning) return;
+
+            initAudio();
+            playFireworkSound();
+
+            if (addPoints) {
+                addScore(5, window.innerWidth / 2, window.innerHeight * 0.45);
+            }
+
+            // 畫面輕微震動增加爽快感
+            shakeIntensity = 0.25;
+
+            const fireworkColors = [0xff2a85, 0xffcc00, 0x00d2ff, 0x4cd964, 0xaf52de, 0xff5e3a];
+
+            // 1. 空中隨機位置產生 2 朵 3D 煙火爆炸
+            for (let f = 0; f < 2; f++) {
+                const center = new THREE.Vector3(
+                    (Math.random() - 0.5) * 14,
+                    6.5 + Math.random() * 4.5,
+                    -2 - Math.random() * 6
+                );
+                const mainColor = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+
+                for (let i = 0; i < 45; i++) {
+                    const geo = new THREE.SphereGeometry(0.14, 8, 8);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: i % 3 === 0 ? 0xffffff : mainColor
+                    });
+                    const spark = new THREE.Mesh(geo, mat);
+                    spark.position.copy(center);
+
+                    // 球形均勻擴散
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos((Math.random() * 2) - 1);
+                    const speed = 4 + Math.random() * 6;
+
+                    spark.userData = {
+                        velocity: new THREE.Vector3(
+                            Math.sin(phi) * Math.cos(theta) * speed,
+                            Math.sin(phi) * Math.sin(theta) * speed,
+                            Math.cos(phi) * speed
+                        ),
+                        gravity: 5.5,
+                        life: 1.1 + Math.random() * 0.4,
+                        maxLife: 1.5,
+                        isConfetti: false
+                    };
+                    scene.add(spark);
+                    particles.push(spark);
+                }
+            }
+
+            // 2. 兩側地面禮炮噴射彩帶與亮片
+            const origins = [new THREE.Vector3(-7, 0.5, 4), new THREE.Vector3(7, 0.5, 4)];
+            origins.forEach((origin, idx) => {
+                for (let i = 0; i < 30; i++) {
+                    const isRibbon = i % 2 === 0;
+                    const geo = isRibbon
+                        ? new THREE.PlaneGeometry(0.22, 0.55)
+                        : new THREE.OctahedronGeometry(0.15, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: fireworkColors[Math.floor(Math.random() * fireworkColors.length)],
+                        side: THREE.DoubleSide
+                    });
+                    const confetti = new THREE.Mesh(geo, mat);
+                    confetti.position.copy(origin);
+
+                    const dirX = idx === 0 ? (2 + Math.random() * 6) : (-2 - Math.random() * 6);
+                    confetti.userData = {
+                        velocity: new THREE.Vector3(
+                            dirX,
+                            9 + Math.random() * 6,
+                            (Math.random() - 0.5) * 6
+                        ),
+                        gravity: 7,
+                        life: 2.0 + Math.random() * 0.8,
+                        maxLife: 2.8,
+                        isConfetti: true,
+                        rotSpeed: new THREE.Vector3(Math.random() * 10, Math.random() * 10, Math.random() * 10)
+                    };
+                    scene.add(confetti);
+                    particles.push(confetti);
+                }
+            });
+        }
+
+        /**
+         * ==========================================
+         * 3. 物理與動畫更新迴圈
+         * ==========================================
+         */
+        function updatePhysicsAndAnimations(delta) {
+            const elapsedTime = clock.getElapsedTime();
+
+            // 1. 中央蛋糕與蠟燭火焰動畫
+            if (centralCake) {
+                centralCake.rotation.y += delta * 0.35; // 緩慢旋轉展示
+
+                // 蠟燭火焰跳動
+                centralCake.children.forEach(child => {
+                    if (child.userData && child.userData.isFlame) {
+                        const scale = 1 + Math.sin(elapsedTime * 15 + child.userData.phase) * 0.2;
+                        child.scale.set(0.8 * scale, 1.5 * scale, 0.8 * scale);
+                    }
+                });
+
+                // 被蛋糕砸中時的果凍彈跳動畫
+                if (centralCake.userData.wobbleTime > 0) {
+                    centralCake.userData.wobbleTime -= delta;
+                    const s = 1 + Math.sin(centralCake.userData.wobbleTime * 35) * 0.12 * centralCake.userData.wobbleTime;
+                    centralCake.scale.set(s, 2 - s, s);
+                } else {
+                    centralCake.scale.set(1, 1, 1);
+                }
+            }
+
+            // 2. 氣球上下漂浮與被砸中搖晃
+            balloons.forEach(b => {
+                b.position.y = b.userData.baseY + Math.sin(elapsedTime * b.userData.speed + b.userData.offset) * 0.35;
+                if (b.userData.wobbleTime > 0) {
+                    b.userData.wobbleTime -= delta;
+                    b.rotation.z = Math.sin(b.userData.wobbleTime * 30) * 0.4;
+                } else {
+                    b.rotation.z = Math.sin(elapsedTime + b.userData.offset) * 0.08;
+                }
+            });
+
+            // 3. 禮物盒被砸中彈跳
+            giftBoxes.forEach(g => {
+                if (g.userData.wobbleTime > 0) {
+                    g.userData.wobbleTime -= delta;
+                    g.position.y = g.userData.baseY + Math.abs(Math.sin(g.userData.wobbleTime * 20)) * 0.6;
+                    g.rotation.y += delta * 8;
+                } else {
+                    g.position.y = g.userData.baseY;
+                }
+            });
+
+            // 4. 更新飛行中的奶油蛋糕與碰撞偵測
+            for (let i = thrownCakes.length - 1; i >= 0; i--) {
+                const cake = thrownCakes[i];
+                cake.userData.life += delta;
+                cake.userData.velocity.y -= 14 * delta; // 重力加速度
+                cake.position.addScaledVector(cake.userData.velocity, delta);
+                cake.rotation.x += cake.userData.rotSpeed.x * delta;
+                cake.rotation.y += cake.userData.rotSpeed.y * delta;
+
+                let hitTarget = null;
+
+                // 檢查與中央大蛋糕碰撞
+                if (cake.position.distanceTo(new THREE.Vector3(0, 2.2, 0)) < 3.4) {
+                    hitTarget = centralCake;
+                }
+
+                // 檢查與氣球碰撞
+                if (!hitTarget) {
+                    for (const b of balloons) {
+                        if (cake.position.distanceTo(b.position) < 1.35) {
+                            hitTarget = b;
+                            break;
+                        }
+                    }
+                }
+
+                // 檢查與禮物盒碰撞
+                if (!hitTarget) {
+                    for (const g of giftBoxes) {
+                        if (cake.position.distanceTo(g.position) < 1.45) {
+                            hitTarget = g;
+                            break;
+                        }
+                    }
+                }
+
+                // 檢查與背景橫幅碰撞
+                if (!hitTarget && Math.abs(cake.position.z - (-8)) < 0.8 &&
+                    Math.abs(cake.position.x) < 6.5 && Math.abs(cake.position.y - 7.2) < 1.8) {
+                    hitTarget = bannerMesh;
+                }
+
+                // 命中目標處理
+                if (hitTarget) {
+                    spawnCreamSplash(cake.position);
+                    playSplatSound();
+                    hitTarget.userData.wobbleTime = 0.6;
+                    shakeIntensity = 0.15;
+
+                    // 轉換 3D 座標至螢幕 2D 座標以顯示浮動得分
+                    const screenPos = toScreenPosition(cake.position, camera);
+                    addScore(10, screenPos.x, screenPos.y);
+
+                    scene.remove(cake);
+                    thrownCakes.splice(i, 1);
+                    continue;
+                }
+
+                // 落地或飛出界外移除
+                if (cake.position.y <= 0.2 || cake.userData.life > 3) {
+                    spawnCreamSplash(cake.position);
+                    playSplatSound();
+                    scene.remove(cake);
+                    thrownCakes.splice(i, 1);
+                }
+            }
+
+            // 5. 更新所有粒子特效 (奶油、煙火、彩帶)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.userData.life -= delta;
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                p.userData.velocity.y -= p.userData.gravity * delta;
+                if (p.userData.isConfetti) {
+                    // 彩帶飄落阻力與旋轉
+                    p.userData.velocity.x *= 0.98;
+                    p.userData.velocity.z *= 0.98;
+                    p.rotation.x += p.userData.rotSpeed.x * delta;
+                    p.rotation.y += p.userData.rotSpeed.y * delta;
+                }
+                p.position.addScaledVector(p.userData.velocity, delta);
+
+                // 漸隱縮小效果
+                const ratio = Math.max(0, p.userData.life / p.userData.maxLife);
+                p.scale.setScalar(ratio);
+            }
+
+            // 6. 攝影機震動與平滑跟隨滑鼠視角
+            const targetCamX = mouse.x * 1.5;
+            const targetCamY = 6.5 + mouse.y * 0.8;
+            camera.position.x += (targetCamX - camera.position.x) * 0.08;
+            camera.position.y += (targetCamY - camera.position.y) * 0.08;
+
+            if (shakeIntensity > 0) {
+                camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+                camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+                shakeIntensity = Math.max(0, shakeIntensity - delta * 1.2);
+            }
+            camera.lookAt(0, 2.8, 0);
+        }
+
+        /**
+         * 主渲染迴圈
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.1);
+            updatePhysicsAndAnimations(delta);
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * ==========================================
+         * 4. Web Audio API 生日音樂與音效合成系統
+         * ==========================================
+         */
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        /**
+         * 播放生日快樂背景旋律循環
+         */
+        function startBirthdayMusic() {
+            if (!isMusicEnabled || isMusicPlaying) return;
+            initAudio();
+            isMusicPlaying = true;
+            currentNoteIndex = 0;
+            playNextMelodyNote();
+        }
+
+        function playNextMelodyNote() {
+            if (!isMusicEnabled || !isMusicPlaying) return;
+
+            const item = HAPPY_BIRTHDAY_MELODY[currentNoteIndex];
+            const now = audioCtx.currentTime;
+
+            // 主旋律音色 (溫暖的三角波八音盒/電鋼琴感)
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(item.note, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + item.dur * 0.95);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + item.dur);
+
+            // 輕快伴奏和弦音 (低八度正弦波)
+            const bassOsc = audioCtx.createOscillator();
+            const bassGain = audioCtx.createGain();
+            bassOsc.type = 'sine';
+            bassOsc.frequency.setValueAtTime(item.note * 0.5, now);
+            bassGain.gain.setValueAtTime(0.06, now);
+            bassGain.gain.exponentialRampToValueAtTime(0.001, now + item.dur);
+
+            bassOsc.connect(bassGain);
+            bassGain.connect(audioCtx.destination);
+            bassOsc.start(now);
+            bassOsc.stop(now + item.dur);
+
+            currentNoteIndex = (currentNoteIndex + 1) % HAPPY_BIRTHDAY_MELODY.length;
+            musicTimeout = setTimeout(playNextMelodyNote, item.dur * 1000);
+        }
+
+        function stopBirthdayMusic() {
+            isMusicPlaying = false;
+            if (musicTimeout) {
+                clearTimeout(musicTimeout);
+                musicTimeout = null;
+            }
+        }
+
+        /**
+         * 投擲蛋糕「咻～」音效
+         */
+        function playThrowSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(680, now + 0.18);
+
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.18);
+        }
+
+        /**
+         * 奶油砸中「啪嘰！」趣味撞擊音效
+         */
+        function playSplatSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            // 可愛彈簧低音
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.22);
+        }
+
+        /**
+         * 放炮煙火「砰！劈哩啪啦」音效
+         */
+        function playFireworkSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            // 產生白噪音模擬禮炮爆炸聲
+            const bufferSize = audioCtx.sampleRate * 0.45;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(1200, now);
+            filter.frequency.exponentialRampToValueAtTime(150, now + 0.45);
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            noise.start(now);
+        }
+
+        /**
+         * ==========================================
+         * 5. 遊戲流程控制與 UI 互動
+         * ==========================================
+         */
+        function startGame() {
+            // 清除舊計時器與煙火秀
+            clearInterval(timerInterval);
+            clearInterval(fireworkInterval);
+
+            // 重置遊戲數值
+            score = 0;
+            timeLeft = 60;
+            isGameRunning = true;
+            updateUI();
+
+            // 隱藏彈窗並顯示準星
+            document.getElementById('start-modal').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('crosshair').style.display = 'block';
+
+            // 啟動音樂
+            if (isMusicEnabled) {
+                startBirthdayMusic();
+            }
+
+            // 開場先放一次歡迎禮炮
+            triggerCelebrationCannon(false);
+
+            // 啟動 60 秒倒數計時器
+            timerInterval = setInterval(() => {
+                if (!isGameRunning) return;
+                timeLeft--;
+                updateUI();
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            isGameRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('crosshair').style.display = 'none';
+
+            // 顯示最終分數與結算畫面
+            document.getElementById('final-score').textContent = `${score} 分`;
+            document.getElementById('gameover-modal').classList.remove('hidden');
+
+            // 播放大型生日煙火秀 (每 0.8 秒自動施放)
+            triggerCelebrationCannon(false);
+            fireworkInterval = setInterval(() => {
+                triggerCelebrationCannon(false);
+            }, 850);
+        }
+
+        function addScore(points, screenX, screenY) {
+            score += points;
+            updateUI();
+
+            // 產生浮動加分動畫
+            const floatEl = document.createElement('div');
+            floatEl.className = 'floating-score';
+            floatEl.textContent = `+${points}`;
+            floatEl.style.left = `${screenX}px`;
+            floatEl.style.top = `${screenY}px`;
+            document.body.appendChild(floatEl);
+
+            setTimeout(() => {
+                floatEl.remove();
+            }, 900);
+        }
+
+        function updateUI() {
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('time-display').textContent = timeLeft;
+        }
+
+        function toggleMusic() {
+            isMusicEnabled = !isMusicEnabled;
+            const btn = document.getElementById('btn-music');
+            if (isMusicEnabled) {
+                btn.innerHTML = '🎵 音樂：開啟';
+                if (isGameRunning) startBirthdayMusic();
+            } else {
+                btn.innerHTML = '🔇 音樂：關閉';
+                stopBirthdayMusic();
+            }
+        }
+
+        /**
+         * 3D 世界座標轉 2D 螢幕座標輔助函式
+         */
+        function toScreenPosition(vec3, cam) {
+            const vector = vec3.clone();
+            vector.project(cam);
+            return {
+                x: (vector.x * 0.5 + 0.5) * window.innerWidth,
+                y: (-(vector.y * 0.5) + 0.5) * window.innerHeight
+            };
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * ==========================================
+         * 6. 綁定滑鼠、鍵盤與按鈕事件監聽
+         * ==========================================
+         */
+        function setupEventListeners() {
+            const container = document.getElementById('canvas-container');
+            const crosshair = document.getElementById('crosshair');
+
+            // 滑鼠移動更新準星與 3D 瞄準向量
+            window.addEventListener('mousemove', (e) => {
+                mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                crosshair.style.left = `${e.clientX}px`;
+                crosshair.style.top = `${e.clientY}px`;
+            });
+
+            // 觸控移動支援 (手機/平板)
+            container.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    const touch = e.touches[0];
+                    mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
+                    mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
+                    crosshair.style.left = `${touch.clientX}px`;
+                    crosshair.style.top = `${touch.clientY}px`;
+                }
+            }, { passive: true });
+
+            // 滑鼠左鍵點擊 3D 畫布砸蛋糕
+            container.addEventListener('mousedown', (e) => {
+                if (e.button === 0 && isGameRunning) {
+                    throwCreamCake();
+                }
+            });
+
+            // 觸控點擊畫布砸蛋糕
+            container.addEventListener('touchstart', (e) => {
+                if (isGameRunning && e.touches.length > 0) {
+                    const touch = e.touches[0];
+                    mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
+                    mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
+                    throwCreamCake();
+                }
+            }, { passive: true });
+
+            // 鍵盤空白鍵放炮慶祝
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault(); // 防止空白鍵觸發按鈕聚焦點擊
+                    if (isGameRunning) {
+                        triggerCelebrationCannon(true);
+                    }
+                }
+            });
+
+            // 介面按鈕事件綁定
+            document.getElementById('btn-start').addEventListener('click', startGame);
+            document.getElementById('modal-start-btn').addEventListener('click', startGame);
+            document.getElementById('btn-reset').addEventListener('click', startGame);
+            document.getElementById('modal-restart-btn').addEventListener('click', startGame);
+
+            document.getElementById('btn-throw').addEventListener('click', () => {
+                // 點擊按鈕時稍微朝中央蛋糕方向投擲
+                mouse.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3);
+                throwCreamCake();
+            });
+
+            document.getElementById('btn-party').addEventListener('click', () => {
+                triggerCelebrationCannon(true);
+            });
+
+            document.getElementById('btn-music').addEventListener('click', toggleMusic);
+        }
+
+        // 網頁載入完成後啟動遊戲初始化
+        window.onload = function () {
+            initScene();
+            setupEventListeners();
+            animate();
+        };
+    </script>
+
+    <!-- ===== PWA：註冊 Service Worker（離線快取） ===== -->
+    <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js')
-                    .then(registration => {
-                        console.log('Service Worker 註冊成功:', registration.scope);
-                    })
-                    .catch(error => {
-                        console.log('Service Worker 註冊失敗:', error);
-                    });
+                    .then(reg => console.log('[PWA] Service Worker 註冊成功:', reg.scope))
+                    .catch(err => console.warn('[PWA] Service Worker 註冊失敗:', err));
             });
         }
     </script>

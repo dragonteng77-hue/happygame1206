@@ -1,14 +1,16 @@
 {
-    "name": "RWD PWA 應用程式",
-    "short_name": "PWA範例",
-    "description": "響應式設計的漸進式網頁應用程式",
+    "name": "Happy Birthday！生日蛋糕大作戰",
+    "short_name": "生日蛋糕大作戰",
+    "description": "3D 生日派對小遊戲：砸蛋糕、放煙火、慶祝生日！",
+    "lang": "zh-TW",
+    "dir": "ltr",
     "start_url": "./index.html",
     "scope": "./",
     "display": "standalone",
-    "orientation": "portrait-primary",
-    "background_color": "#f9fafb",
-    "theme_color": "#2563eb",
-    "lang": "zh-TW",
+    "orientation": "any",
+    "background_color": "#ffe6f2",
+    "theme_color": "#ff2a85",
+    "categories": ["games", "entertainment"],
     "icons": [
         {
             "src": "icons/icon-72x72.png",
